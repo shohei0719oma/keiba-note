@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="競馬の買い目と収支を管理する自分専用アプリ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>KEIBA NOTE</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f31;--panel2:#1b2940;--line:#2b3b55;--txt:#edf3fc;--muted:#9aabc2;--green:#48d597;--red:#ff7886;--gold:#f5c76b;--blue:#80b8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:22px 18px 14px;background:linear-gradient(135deg,#172a43,#101827);position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}
+.brand{font-size:21px;font-weight:850;letter-spacing:.08em}.sub{color:var(--muted);font-size:11px;margin-top:3px}
+main{max-width:720px;margin:auto;padding:14px 14px 90px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}.tab,button{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:12px;padding:11px 9px;font-weight:700;font-size:13px}.tab.active{background:#244a43;border-color:#3a9878;color:#b8ffe0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0}.label{font-size:12px;color:var(--muted);display:block;margin:12px 0 6px}input,select,textarea{width:100%;background:#0e1828;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--txt);font:inherit;font-size:15px}textarea{min-height:72px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:#0e1828;border-radius:12px;padding:12px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:20px;display:block;margin-top:5px}.positive{color:var(--green)}.negative{color:var(--red)}.muted{color:var(--muted)}.primary{width:100%;background:#187a5a;border:0;margin-top:14px;padding:14px}.secondary{background:#0e1828}.danger{color:var(--red)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.row+ .row{margin-top:7px}.section{font-size:16px;font-weight:800;margin:4px 0 10px}.hint{font-size:11px;color:var(--muted);line-height:1.55}.hidden{display:none!important}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:5px 8px;border-radius:99px}.item{border-top:1px solid var(--line);padding:12px 0}.item:first-child{border-top:0}.item h3{font-size:14px;margin:0 0 5px}.item p{font-size:11px;color:var(--muted);margin:3px 0}.item .amount{font-weight:800;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}.empty{text-align:center;color:var(--muted);padding:22px 8px;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:10px;padding:18px}
+</style>
+</head>
+<body>
+<header><div class="brand">🏇 KEIBA NOTE</div><div class="sub">MY RACING ACCOUNT BOOK · 個人用</div></header>
+<main>
+<div class="stats" id="summary"></div>
+<nav class="tabs">
+<button class="tab active" data-tab="buy">買い目計算</button>
+<button class="tab" data-tab="record">収支記録</button>
+<button class="tab" data-tab="analysis">収支分析</button>
+</nav>
+
+<section id="buy">
+<div class="card">
+<div class="section">買い目を作る</div>
+<label class="label">レース名</label><input id="raceName" placeholder="例：有馬記念">
+<label class="label">券種</label><select id="betType"><option>馬連</option><option>3連複</option><option>ワイド</option><option>馬単</option><option>3連単</option></select>
+<div class="grid">
+<div><label class="label">◎ 本命（馬番）</label><input id="honmei" inputmode="numeric" placeholder="5"></div>
+<div><label class="label">相手（馬番）</label><input id="partners" inputmode="numeric" placeholder="3,8,10"></div>
+</div>
+<label class="label">予算（円）</label><input id="budget" type="number" min="100" step="100" value="5000">
+<p class="hint">基本設定：馬連・3連複中心／買い目は均等買い。馬連・ワイド・馬単は◎から相手へ。3連複は入力した相手から組み合わせを作ります。3連単は◎1着固定です。</p>
+<button class="primary" id="makeBets">買い目を計算</button>
+</div>
+<div class="card hidden" id="betResult">
+<div class="row"><div class="section">計算結果</div><span class="chip" id="betCount"></span></div>
+<div id="betList"></div>
+<div class="row"><strong>合計購入額</strong><strong id="betTotal"></strong></div>
+<button class="primary" id="copyBets">買い目をコピー</button>
+</div>
+</section>
+
+<section id="record" class="hidden">
+<div class="card">
+<div class="section">レース収支を登録</div>
+<label class="label">開催日</label><input id="date" type="date">
+<label class="label">レース名</label><input id="recordRace" placeholder="例：中山金杯">
+<div class="grid">
+<div><label class="label">競馬場</label><select id="venue"><option>中山</option><option>東京</option><option>京都</option><option>阪神</option><option>中京</option><option>札幌</option><option>函館</option><option>福島</option><option>新潟</option><option>小倉</option><option>その他</option></select></div>
+<div><label class="label">券種</label><select id="recordType"><option>馬連</option><option>3連複</option><option>ワイド</option><option>単勝</option><option>複勝</option><option>馬単</option><option>3連単</option><option>その他</option></select></div>
+</div>
+<div class="grid">
+<div><label class="label">購入額（円）</label><input id="stake" type="number" min="1" value="1000"></div>
+<div><label class="label">払戻額（円）</label><input id="payout" type="number" min="0" value="0"></div>
+</div>
+<label class="label">メモ（買い目・展開など）</label><textarea id="memo" placeholder="例：前残り想定。相手抜け。"></textarea>
+<button class="primary" id="saveRecord">収支を保存</button>
+</div>
+<div class="card"><div class="row"><div class="section">記録一覧</div><span class="chip" id="recordCount"></span></div><div id="records"></div></div>
+</section>
+
+<section id="analysis" class="hidden">
+<div class="card"><div class="section">通算成績</div><div class="stats" id="analysisStats"></div></div>
+<div class="card"><div class="section">券種別成績</div><div id="byType"></div></div>
+<div class="card"><div class="section">競馬場別成績</div><div id="byVenue"></div></div>
+<div class="card"><div class="section">データのバックアップ</div><p class="hint">端末変更やブラウザのデータ消去に備えて、定期的にバックアップを保存してください。</p><div class="actions"><button id="export">データを書き出す</button><button id="importBtn">バックアップを読み込む</button></div><input id="fileInput" type="file" accept="application/json" class="hidden"></div>
+<div class="card"><button class="secondary danger" id="clearAll" style="width:100%">すべての記録を削除</button></div>
+</section>
+<footer>データはこの端末のブラウザ内に保存されます。定期的にバックアップしてください。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='keiba-note-records-v1';
+let records=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(records));render()}
+function yen(n){return '¥'+Math.abs(n).toLocaleString('ja-JP')}
+function signed(n){return (n>=0?'+':'−')+yen(n)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function nums(s){return [...new Set(s.split(/[,、\s]+/).map(x=>x.trim()).filter(x=>/^\d+$/.test(x)&&+x>0&&+x<=18))]}
+function combos(){
+ const h=nums($('honmei').value)[0], p=nums($('partners').value).filter(x=>x!==h), t=$('betType').value;
+ if(!h||p.length<1)return [];
+ let out=[];
+ if(['馬連','ワイド','馬単'].includes(t)) out=p.map(x=>t==='馬単'?[h,x]:[h,x]);
+ else if(t==='3連複'){for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)out.push([h,p[i],p[j]].sort((a,b)=>+a-+b))}
+ else if(t==='3連単'){for(let i=0;i<p.length;i++)for(let j=0;j<p.length;j++)if(i!==j)out.push([h,p[i],p[j]])}
+ return out;
+}
+let currentBets=[];
+$('makeBets').onclick=()=>{
+ currentBets=combos();let budget=Math.max(0,Math.floor(+$('budget').value/100)*100);
+ if(!currentBets.length){alert('馬番を入力してください。3連複・3連単は相手を2頭以上入力してください。');return}
+ let per=Math.floor(budget/currentBets.length/100)*100,total=per*currentBets.length;
+ $('betCount').textContent=currentBets.length+'点・均等買い';
+ $('betList').innerHTML=currentBets.map(c=>`<div class="row item"><strong>${c.join(' − ')}</strong><span>${yen(per)}</span></div>`).join('');
+ $('betTotal').textContent=yen(total);$('betResult').classList.remove('hidden');
+ $('copyBets').dataset.text=$(`${$('raceName').value}\n${$('betType').value}\n`+currentBets.map(c=>`${c.join('-')} ${per}円`).join('\n')+`\n合計 ${total}円`);
+};
+$('copyBets').onclick=async()=>{try{await navigator.clipboard.writeText($('copyBets').dataset.text);$('copyBets').textContent='コピーしました';setTimeout(()=>$('copyBets').textContent='買い目をコピー',1300)}catch{alert($('copyBets').dataset.text)}};
+$('date').value=new Date().toLocaleDateString('sv-SE');
+$('saveRecord').onclick=()=>{
+ let race=$('recordRace').value.trim(),stake=+$('stake').value,payout=+$('payout').value;
+ if(!race||!$('date').value||stake<=0||payout<0||!Number.isFinite(stake)||!Number.isFinite(payout)){alert('レース名・日付・金額を確認してください。');return}
+ records.unshift({id:Date.now(),date:$('date').value,race,venue:$('venue').value,bet:$('recordType').value,stake,payout,memo:$('memo').value.trim()});
+ persist();$('recordRace').value='';$('stake').value='1000';$('payout').value='0';$('memo').value='';alert('保存しました');
+};
+function groupStats(key){let groups={};records.forEach(r=>{let k=r[key];groups[k]??={stake:0,payout:0,count:0};groups[k].stake+=r.stake;groups[k].payout+=r.payout;groups[k].count++});return Object.entries(groups).sort((a,b)=>(b[1].payout-b[1].stake)-(a[1].payout-a[1].stake))}
+function statsHTML(s){let p=s.payout-s.stake,roi=s.stake?s.payout/s.stake*100:0;return `<div class="row"><b>${esc(s.name)}</b><span class="${p>=0?'positive':'negative'}">${signed(p)}</span></div><p class="hint">${s.count}レース · 投資 ${yen(s.stake)} · 払戻 ${yen(s.payout)} · 回収率 ${roi.toFixed(1)}%</p>`}
+function render(){
+ let stake=records.reduce((a,r)=>a+r.stake,0),payout=records.reduce((a,r)=>a+r.payout,0),profit=payout-stake,roi=stake?payout/stake*100:0;
+ $('summary').innerHTML=`<div class="stat"><small>通算収支</small><strong class="${profit>=0?'positive':'negative'}">${signed(profit)}</strong></div><div class="stat"><small>回収率</small><strong>${roi.toFixed(1)}%</strong></div>`;
+ $('recordCount').textContent=records.length+'件';
+ $('records').innerHTML=records.length?records.map(r=>`<div class="item"><div class="row"><h3>${esc(r.race)}</h3><b class="${r.payout>=r.stake?'positive':'negative'}">${signed(r.payout-r.stake)}</b></div><p>${esc(r.date)} · ${esc(r.venue)} · ${esc(r.bet)}</p><p>購入 ${yen(r.stake)} / 払戻 ${yen(r.payout)}</p>${r.memo?`<p>${esc(r.memo)}</p>`:''}<div class="row"><span></span><button class="secondary" data-del="${r.id}">削除</button></div></div>`).join(''):'<div class="empty">まだ記録がありません。最初のレースを登録しましょう。</div>';
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('この記録を削除しますか？')){records=records.filter(r=>r.id!=b.dataset.del);persist()}});
+ $('analysisStats').innerHTML=`<div class="stat"><small>総購入</small><strong>${yen(stake)}</strong></div><div class="stat"><small>総払戻</small><strong>${yen(payout)}</strong></div><div class="stat"><small>最終損益</small><strong class="${profit>=0?'positive':'negative'}">${signed(profit)}</strong></div><div class="stat"><small>的中レース率※</small><strong>${records.length?(records.filter(r=>r.payout>0).length/records.length*100).toFixed(1):'0.0'}%</strong></div>`;
+ $('byType').innerHTML=groupStats('bet').map(([name,s])=>statsHTML({...s,name})).join('')||'<p class="empty">データがありません。</p>';
+ $('byVenue').innerHTML=groupStats('venue').map(([name,s])=>statsHTML({...s,name})).join('')||'<p class="empty">データがありません。</p>';
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['buy','record','analysis'].forEach(x=>$(x).classList.toggle('hidden',x!==b.dataset.tab));render()});
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='keiba-note-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{try{let data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();if(confirm('現在の記録を置き換えて読み込みますか？')){records=data;persist();alert('読み込みました')}}catch{alert('バックアップファイルを読み込めませんでした')}e.target.value=''};
+$('clearAll').onclick=()=>{if(confirm('すべての収支記録を削除します。この操作は取り消せません。')){records=[];persist()}};
+render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
